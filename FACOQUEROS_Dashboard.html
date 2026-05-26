@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FACOQUEROS CF</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0a0f1e; color: #e8eaf0; min-height: 100vh; }
+
+.header {
+  background: linear-gradient(135deg, #0d1b3e 0%, #1a3a6e 100%);
+  border-bottom: 2px solid #2e5cb8;
+  padding: 1.25rem 2rem;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;
+}
+.logo-area { display: flex; align-items: center; gap: 1rem; }
+.escudo { width: 54px; height: 54px; background: #2e5cb8; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 26px; }
+.club-name { font-size: 22px; font-weight: 700; color: #fff; letter-spacing: 1px; }
+.club-sub { font-size: 12px; color: #7fa8e8; letter-spacing: 2px; text-transform: uppercase; }
+.refresh-btn { background: rgba(46,92,184,0.2); border: 1px solid #2e5cb8; border-radius: 8px; padding: 0.5rem 1rem; color: #7fa8e8; font-size: 13px; cursor: pointer; }
+.refresh-btn:hover { background: rgba(46,92,184,0.35); }
+
+#loading { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 60vh; gap: 1rem; }
+.spinner { width: 48px; height: 48px; border: 3px solid #1e3a6e; border-top-color: #2e5cb8; border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#error-msg { display: none; flex-direction: column; align-items: center; justify-content: center; min-height: 60vh; gap: 1rem; text-align: center; color: #e05252; }
+
+main { max-width: 1100px; margin: 0 auto; padding: 2rem 1.25rem; }
+#dashboard { display: none; }
+
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 2rem; }
+.stat-card { background: #111827; border: 0.5px solid #1e3a6e; border-radius: 12px; padding: 1rem 1.25rem; }
+.stat-label { font-size: 11px; color: #7fa8e8; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+.stat-value { font-size: 26px; font-weight: 700; color: #fff; }
+.stat-sub { font-size: 11px; color: #4a6fa5; margin-top: 4px; }
+
+.section-title { font-size: 13px; font-weight: 600; color: #7fa8e8; text-transform: uppercase; letter-spacing: 1.5px; margin: 2rem 0 1rem; display: flex; align-items: center; gap: 8px; }
+.section-title::after { content: ''; flex: 1; height: 1px; background: #1e3a6e; }
+
+.jornadas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin-bottom: 2rem; }
+.jornada-card { background: #111827; border-radius: 10px; padding: 0.75rem; text-align: center; border: 0.5px solid #1e3a6e; }
+.jornada-num { font-size: 10px; color: #4a6fa5; margin-bottom: 4px; }
+.jornada-score { font-size: 18px; font-weight: 700; }
+.win { color: #4caf87; } .loss { color: #e05252; } .draw { color: #e8a83e; } .pending { color: #3a4a66; }
+
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem; }
+@media (max-width: 600px) { .two-col { grid-template-columns: 1fr; } }
+.panel { background: #111827; border: 0.5px solid #1e3a6e; border-radius: 12px; padding: 1.25rem; }
+.panel-title { font-size: 12px; color: #7fa8e8; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 1rem; }
+
+.goleo-list { display: flex; flex-direction: column; gap: 8px; }
+.goleo-row { display: flex; align-items: center; gap: 12px; }
+.goleo-name { width: 80px; font-size: 13px; color: #c8d4e8; text-align: right; }
+.goleo-bar-wrap { flex: 1; background: #0d1b3e; border-radius: 4px; height: 18px; overflow: hidden; }
+.goleo-bar { height: 100%; background: #2e5cb8; border-radius: 4px; display: flex; align-items: center; padding-left: 8px; font-size: 11px; color: #fff; font-weight: 600; min-width: 28px; }
+
+.table-wrap { overflow-x: auto; margin-bottom: 2rem; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead th { background: #0d1b3e; color: #7fa8e8; font-weight: 600; padding: 10px 14px; text-align: left; font-size: 11px; letter-spacing: 0.8px; text-transform: uppercase; border-bottom: 1px solid #1e3a6e; }
+tbody tr { border-bottom: 0.5px solid #141e33; transition: background 0.15s; }
+tbody tr:hover { background: #111827; }
+tbody td { padding: 10px 14px; color: #c8d4e8; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 10px; font-weight: 600; letter-spacing: 0.5px; }
+.badge-green { background: rgba(76,175,135,0.15); color: #4caf87; }
+.badge-red { background: rgba(224,82,82,0.15); color: #e05252; }
+.badge-blue { background: rgba(46,92,184,0.2); color: #7fa8e8; }
+.badge-amber { background: rgba(232,168,62,0.15); color: #e8a83e; }
+.jersey-num { background: #0d1b3e; border-radius: 6px; padding: 2px 7px; font-size: 11px; color: #7fa8e8; font-weight: 700; display: inline-block; }
+.dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; vertical-align: middle; }
+.dot-yes { background: #4caf87; } .dot-no { background: #1e3a6e; }
+.footer { text-align: center; padding: 2rem; font-size: 11px; color: #1e3a6e; letter-spacing: 1px; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="logo-area">
+    <div class="escudo">⚽</div>
+    <div>
+      <div class="club-name">FACOQUEROS CF</div>
+      <div class="club-sub">Dashboard del equipo</div>
+    </div>
+  </div>
+  <button class="refresh-btn" onclick="cargarDatos()">↻ Actualizar</button>
+</header>
+
+<main>
+  <div id="loading">
+    <div class="spinner"></div>
+    <div style="color:#7fa8e8;font-size:14px;">Cargando datos del equipo...</div>
+  </div>
+  <div id="error-msg">
+    <div style="font-size:48px">⚠️</div>
+    <div style="font-size:18px;font-weight:600;">No se pudo cargar el archivo</div>
+    <div style="font-size:13px;color:#7fa8e8;max-width:360px;">Asegúrate de que el archivo FACOQUEROS.xlsx esté en el repositorio y que GitHub Pages esté activo.</div>
+  </div>
+  <div id="dashboard">
+    <div class="stat-grid" id="statGrid"></div>
+    <div class="section-title">Jornadas</div>
+    <div class="jornadas-grid" id="jornadasGrid"></div>
+    <div class="two-col">
+      <div class="panel"><div class="panel-title">⚽ Tabla de goleo</div><div class="goleo-list" id="goleoList"></div></div>
+      <div class="panel"><div class="panel-title">💳 Cuentas</div><div id="cuentasPanel"></div></div>
+    </div>
+    <div class="section-title">Jugadores</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Jugador</th><th>Posición</th><th>Asistencia</th><th>Goles</th><th>Pagado</th><th>Por pagar</th><th>Uniforme</th></tr></thead>
+        <tbody id="jugadoresTable"></tbody>
+      </table>
+    </div>
+    <div class="section-title">Asistencia por jornada</div>
+    <div class="table-wrap"><table id="asistenciaTable"></table></div>
+    <div class="section-title">Historial de pagos</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Jugador</th><th>Total pagado</th><th>Pago 1</th><th>Pago 2</th><th>Pago 3</th><th>Pago 4</th><th>Pago 5</th></tr></thead>
+        <tbody id="pagosTable"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+<div class="footer">FACOQUEROS CF · Dashboard privado del equipo</div>
+
+<script>
+const XLSX_URL = 'https://raw.githubusercontent.com/peloneq/FACOQUEROS-CF/main/FACOQUEROS.xlsx';
+const fmtMXN = v => (parseFloat(v)||0).toLocaleString('es-MX',{style:'currency',currency:'MXN',maximumFractionDigits:0});
+
+function sheetToArr(wb, name) {
+  const ws = wb.Sheets[name];
+  if (!ws) return [];
+  return XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+}
+
+async function cargarDatos() {
+  document.getElementById('loading').style.display = 'flex';
+  document.getElementById('dashboard').style.display = 'none';
+  document.getElementById('error-msg').style.display = 'none';
+  try {
+    const res = await fetch(XLSX_URL + '?t=' + Date.now());
+    if (!res.ok) throw new Error('No se pudo descargar');
+    const buf = await res.arrayBuffer();
+    const wb = XLSX.read(buf, {type:'array'});
+    buildDashboard(wb);
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+  } catch(e) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('error-msg').style.display = 'flex';
+  }
+}
+
+function buildDashboard(wb) {
+  buildStats(wb); buildJornadas(wb); buildGoleo(wb);
+  buildCuentas(wb); buildJugadores(wb); buildAsistencia(wb); buildPagos(wb);
+}
+
+function buildJornadas(wb) {
+  const rows = sheetToArr(wb,'Jornadas');
+  const grid = document.getElementById('jornadasGrid');
+  grid.innerHTML = '';
+  for (let i=1;i<rows.length;i++) {
+    const r=rows[i]; const label=r[0]||('J'+i);
+    const fac=parseInt(r[1]), riv=parseInt(r[3]);
+    const hasDatos=!isNaN(fac)&&!isNaN(riv);
+    let cls='pending', txt='—';
+    if(hasDatos){txt=fac+' – '+riv; cls=fac>riv?'win':fac<riv?'loss':'draw';}
+    const card=document.createElement('div'); card.className='jornada-card';
+    card.innerHTML=`<div class="jornada-num">${label}</div><div class="jornada-score ${cls}">${txt}</div>`;
+    grid.appendChild(card); if(i>=18) break;
+  }
+}
+
+function buildStats(wb) {
+  const jRows=sheetToArr(wb,'Jornadas');
+  let wins=0,losses=0,draws=0,gf=0,gc=0;
+  for(let i=1;i<jRows.length;i++){
+    const r=jRows[i]; const fac=parseInt(r[1]),riv=parseInt(r[3]);
+    if(!isNaN(fac)&&!isNaN(riv)){gf+=fac;gc+=riv;if(fac>riv)wins++;else if(fac<riv)losses++;else draws++;}
+  }
+  const jugados=wins+losses+draws;
+  const infoRows=sheetToArr(wb,'Info');
+  let asistSum=0,asistCount=0;
+  for(let i=1;i<infoRows.length;i++){const a=parseFloat(infoRows[i][5]);if(!isNaN(a)){asistSum+=a;asistCount++;}}
+  const asistProm=asistCount?Math.round(asistSum/asistCount*100):0;
+  let posicion='—';
+  for(let i=1;i<jRows.length;i++){if(jRows[i][5]) posicion=jRows[i][5];}
+  const pagosT=sheetToArr(wb,'Pagos tarjeta');
+  let saldo=0;
+  if(pagosT.length>0&&pagosT[0].length>4) saldo=parseFloat(pagosT[0][4])||0;
+
+  const stats=[
+    {label:'Partidos jugados',value:jugados,sub:`${wins}G ${draws}E ${losses}P`},
+    {label:'Victorias',value:wins,sub:jugados?Math.round(wins/jugados*100)+'% efectividad':''},
+    {label:'Goles a favor',value:gf,sub:`${gc} en contra`},
+    {label:'Posición en tabla',value:posicion+'º',sub:'liga'},
+    {label:'Asistencia prom.',value:asistProm+'%',sub:'del equipo'},
+    {label:'Saldo en cuenta',value:fmtMXN(saldo),sub:'caja del equipo'},
+  ];
+  document.getElementById('statGrid').innerHTML=stats.map(s=>`
+    <div class="stat-card"><div class="stat-label">${s.label}</div><div class="stat-value">${s.value}</div>${s.sub?`<div class="stat-sub">${s.sub}</div>`:''}</div>
+  `).join('');
+}
+
+function buildGoleo(wb) {
+  const rows=sheetToArr(wb,'Jornadas');
+  let jug=[];
+  for(let i=1;i<rows.length;i++){const n=rows[i][7],g=parseInt(rows[i][8]);if(n&&!isNaN(g))jug.push({n,g});}
+  jug.sort((a,b)=>b.g-a.g);
+  const max=jug[0]?.g||1;
+  const medals=['🥇','🥈','🥉'];
+  document.getElementById('goleoList').innerHTML=jug.map((j,i)=>{
+    const w=j.g===0?6:Math.round(j.g/max*100);
+    const m=i<3&&j.g>0?medals[i]+' ':'';
+    return `<div class="goleo-row"><div class="goleo-name">${m}${j.n}</div><div class="goleo-bar-wrap"><div class="goleo-bar" style="width:${w}%">${j.g}</div></div></div>`;
+  }).join('');
+}
+
+function buildCuentas(wb) {
+  const rows=sheetToArr(wb,'Cuentas');
+  let totalTorneo=0,individual=0,jornadas=0,pagado=0,faltante=0,conUni=0,sinUni=0;
+  for(let i=0;i<rows.length;i++){
+    if(i===0){totalTorneo=parseFloat(rows[i][1])||0;individual=parseFloat(rows[i][2])||0;jornadas=parseInt(rows[i][4])||0;}
+    if(i>0&&rows[i][1]){
+      const p=parseFloat(rows[i][2]),f=parseFloat(rows[i][3]),u=rows[i][4];
+      if(!isNaN(p))pagado+=p;
+      if(!isNaN(f)&&f>0.01)faltante+=f;
+      if(u===true||u==='TRUE'||u===1)conUni++;else if(u===false||u==='FALSE'||u===0)sinUni++;
+    }
+  }
+  const filas=[
+    ['Costo total torneo',fmtMXN(totalTorneo),'#c8d4e8'],
+    ['Costo por jugador',fmtMXN(individual),'#c8d4e8'],
+    ['Total pagado',fmtMXN(pagado),'#4caf87'],
+    ['Faltante estimado',fmtMXN(faltante),'#e05252'],
+    ['Jornadas totales',jornadas,'#c8d4e8'],
+    ['Uniformes',`${conUni} ✅ / ${sinUni} ❌`,'#c8d4e8'],
+  ];
+  document.getElementById('cuentasPanel').innerHTML=filas.map(f=>`
+    <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:0.5px solid #1e3a6e;">
+      <span style="font-size:12px;color:#7fa8e8;">${f[0]}</span>
+      <span style="font-weight:600;color:${f[2]}">${f[1]}</span>
+    </div>`).join('');
+}
+
+function buildJugadores(wb) {
+  const rows=sheetToArr(wb,'Info');
+  const cRows=sheetToArr(wb,'Cuentas');
+  const uniMap={};
+  for(let i=1;i<cRows.length;i++){if(cRows[i][1])uniMap[cRows[i][1].trim()]=cRows[i][4];}
+  const posColor={DEF:'badge-blue',MED:'badge-amber',DEL:'badge-green',PO:'badge-red'};
+  const tbody=document.getElementById('jugadoresTable'); tbody.innerHTML='';
+  for(let i=1;i<rows.length;i++){
+    const r=rows[i]; const nombre=r[0];
+    if(!nombre||nombre==='-'||nombre==='') continue;
+    const num=r[2]||'—', pos=r[4]||'—';
+    const asist=Math.round((parseFloat(r[5])||0)*100);
+    const pagado=parseFloat(r[6])||0, faltante=parseFloat(r[7])||0;
+    const goles=parseInt(r[10])||0;
+    const faltanteReal=faltante>0.01?faltante:0;
+    const u=uniMap[nombre.trim()];
+    const uniStr=u===true||u==='TRUE'||u===1?'✅':u===false||u==='FALSE'||u===0?'❌':'—';
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td><span class="jersey-num">${num}</span></td>
+      <td style="font-weight:500;color:#fff">${nombre}</td>
+      <td><span class="badge ${posColor[pos]||'badge-blue'}">${pos}</span></td>
+      <td style="color:${asist>=67?'#4caf87':asist>=33?'#e8a83e':'#e05252'};font-size:12px">${asist}%</td>
+      <td style="font-weight:${goles>0?700:400};color:${goles>0?'#fff':'#4a6fa5'}">${goles}</td>
+      <td style="color:#4caf87;font-size:12px">${fmtMXN(pagado)}</td>
+      <td style="color:${faltanteReal>0?'#e05252':'#4caf87'};font-size:12px">${faltanteReal>0?fmtMXN(faltanteReal):'✅'}</td>
+      <td>${uniStr}</td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+function buildAsistencia(wb) {
+  const rows=sheetToArr(wb,'Asistencia');
+  if(!rows.length) return;
+  const headerRow=rows[0]; const jugados=[];
+  for(let c=2;c<headerRow.length;c++){if(headerRow[c]===true||headerRow[c]==='TRUE')jugados.push(c);}
+  let html='<thead><tr><th>Jugador</th><th>%</th>';
+  for(let j=0;j<jugados.length;j++) html+=`<th>J${j+1}</th>`;
+  html+='</tr></thead><tbody>';
+  for(let i=1;i<rows.length-1;i++){
+    const r=rows[i]; const nombre=r[0]; if(!nombre) continue;
+    const p=Math.round((parseFloat(r[1])||0)*100);
+    html+=`<tr><td style="color:#c8d4e8;font-weight:500">${nombre}</td><td style="color:${p>=67?'#4caf87':p>=33?'#e8a83e':'#e05252'};font-size:12px">${p}%</td>`;
+    for(let j=0;j<jugados.length;j++){const v=r[jugados[j]];const a=v===true||v==='TRUE'||v===1;html+=`<td style="text-align:center"><span class="dot ${a?'dot-yes':'dot-no'}"></span></td>`;}
+    html+='</tr>';
+  }
+  html+='</tbody>';
+  document.getElementById('asistenciaTable').innerHTML=html;
+}
+
+function buildPagos(wb) {
+  const rows=sheetToArr(wb,'Pagos jugadores');
+  const skip=['Mariano','Macho','Pedro (portero)'];
+  const tbody=document.getElementById('pagosTable'); tbody.innerHTML='';
+  for(let i=1;i<rows.length;i++){
+    const r=rows[i]; const nombre=r[0];
+    if(!nombre||skip.includes(nombre)) continue;
+    const total=parseFloat(r[1])||0;
+    let cells='';
+    for(let c=2;c<=6;c++){const p=parseFloat(r[c]);cells+=`<td style="font-size:12px;color:${!isNaN(p)&&p>0?'#4caf87':'#3a4a66'}">${!isNaN(p)&&p>0?fmtMXN(p):'—'}</td>`;}
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td style="font-weight:500;color:#fff">${nombre}</td><td style="color:${total>0?'#4caf87':'#e05252'};font-weight:600">${fmtMXN(total)}</td>${cells}`;
+    tbody.appendChild(tr);
+  }
+}
+
+cargarDatos();
+</script>
+</body>
+</html>
